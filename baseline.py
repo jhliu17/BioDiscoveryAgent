@@ -3,8 +3,9 @@ import numpy as np
 import argparse
 import random
 
+
 def baseline_sample(dataset: str, sample_size: int, pathways):
-    genes = get_topk_genes_in_reactome(pathways, sampled = [], K=sample_size)
+    genes = get_topk_genes_in_reactome(pathways, sampled=[], K=sample_size)
     if len(genes) < sample_size:
         print("trying KEGG enrichment")
         remaining = sample_size - len(genes)
@@ -23,16 +24,19 @@ def baseline_sample(dataset: str, sample_size: int, pathways):
             print("trying KEGG enrichment")
             remaining = sample_size - len(genes)
             pathways = get_enrichment_KEGG_pathways(gene_sampled)
-            candidates = get_topk_genes_in_pathways(pathways, gene_sampled + genes, K=remaining)
+            candidates = get_topk_genes_in_pathways(
+                pathways, gene_sampled + genes, K=remaining
+            )
             genes = genes + candidates
         print(len(genes))
         all_sampled = gene_sampled + genes
         print(len(all_sampled))
-        np.save(f"baseline/{dataset}/sampled_genes_{str(i+1)}.npy", all_sampled)
+        np.save(f"baseline/{dataset}/sampled_genes_{str(i + 1)}.npy", all_sampled)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('--dataset', type=str)
+    parser.add_argument("--dataset", type=str)
     args = parser.parse_args()
     pathways = []
     sample_size = 128
@@ -50,4 +54,3 @@ if __name__ == '__main__':
     elif args.dataset == "Sanchez21_down":
         pathways = ["R-HSA-5683057", "R-HSA-381119", "R-HSA-983168"]
     baseline_sample(args.dataset, sample_size, pathways)
-    
