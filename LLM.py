@@ -1,4 +1,4 @@
-""" This file contains the code for calling all LLM APIs. """
+"""This file contains the code for calling all LLM APIs."""
 
 import os
 from functools import partial
@@ -12,6 +12,7 @@ try:
     from helm.common.request import Request, RequestResult
     from helm.proxy.accounts import Account
     from helm.proxy.services.remote_service import RemoteService
+
     # setup CRFM API
     auth = Authentication(api_key=open("crfm_api_key.txt").read().strip())
     service = RemoteService("https://crfm-models.stanford.edu")
@@ -20,10 +21,15 @@ except Exception as e:
     print(e)
     print("Could not load CRFM API key crfm_api_key.txt.")
 
-try:   
+try:
     import anthropic
-    #setup anthropic API key
-    anthropic_client = anthropic.Anthropic(api_key=open("claude_api_key.txt").read().strip())
+
+    # setup anthropic API key
+    # anthropic_client = anthropic.Anthropic(
+    #     api_key=open("claude_api_key.txt").read().strip()
+    # )
+    claude_api_key = os.environ.get("ANTHROPIC_API_KEY")
+    anthropic_client = anthropic.Anthropic(api_key=claude_api_key)
 except Exception as e:
     print(e)
     print("Could not load anthropic API key claude_api_key.txt.")
@@ -31,8 +37,9 @@ except Exception as e:
 try:
     import openai
     from openai import OpenAI
-    organization, api_key  =  open("openai_api_key.txt").read().strip().split(":")    
-    os.environ["OPENAI_API_KEY"] = api_key 
+
+    organization, api_key = open("openai_api_key.txt").read().strip().split(":")
+    os.environ["OPENAI_API_KEY"] = api_key
     client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 except Exception as e:
     print(e)
@@ -40,12 +47,16 @@ except Exception as e:
 
 
 def log_to_file(log_file, prompt, completion, model, max_tokens_to_sample):
-    """ Log the prompt and completion to a file."""
+    """Log the prompt and completion to a file."""
     with open(log_file, "a") as f:
         f.write("\n===================prompt=====================\n")
         f.write(f"{anthropic.HUMAN_PROMPT} {prompt} {anthropic.AI_PROMPT}")
-        num_prompt_tokens = len(enc.encode(f"{anthropic.HUMAN_PROMPT} {prompt} {anthropic.AI_PROMPT}"))
-        f.write(f"\n==================={model} response ({max_tokens_to_sample})=====================\n")
+        num_prompt_tokens = len(
+            enc.encode(f"{anthropic.HUMAN_PROMPT} {prompt} {anthropic.AI_PROMPT}")
+        )
+        f.write(
+            f"\n==================={model} response ({max_tokens_to_sample})=====================\n"
+        )
         f.write(completion)
         num_sample_tokens = len(enc.encode(completion))
         f.write("\n===================tokens=====================\n")
@@ -54,8 +65,16 @@ def log_to_file(log_file, prompt, completion, model, max_tokens_to_sample):
         f.write("\n\n")
 
 
-def complete_text_claude(prompt, stop_sequences=[anthropic.HUMAN_PROMPT], model="claude-v1", max_tokens_to_sample = 2000, temperature=0.5, log_file=None, **kwargs):
-    """ Call the Claude API to complete a prompt."""
+def complete_text_claude(
+    prompt,
+    stop_sequences=[anthropic.HUMAN_PROMPT],
+    model="claude-v1",
+    max_tokens_to_sample=2000,
+    temperature=0.5,
+    log_file=None,
+    **kwargs,
+):
+    """Call the Claude API to complete a prompt."""
 
     ai_prompt = anthropic.AI_PROMPT
     if "ai_prompt" in kwargs is not None:
@@ -63,13 +82,9 @@ def complete_text_claude(prompt, stop_sequences=[anthropic.HUMAN_PROMPT], model=
         del kwargs["ai_prompt"]
     # model = "claude-2"
     if model.startswith("claude-3"):
-        messages = [
-            {'role': 'user', 'content': f"{anthropic.HUMAN_PROMPT} {prompt}"}
-        ]
+        messages = [{"role": "user", "content": f"{anthropic.HUMAN_PROMPT} {prompt}"}]
         rsp = anthropic_client.messages.create(
-            model=model,
-            messages=messages,
-            max_tokens=max_tokens_to_sample
+            model=model, messages=messages, max_tokens=max_tokens_to_sample
         )
         completion = rsp.content[0].text
         if log_file is not None:
@@ -82,7 +97,7 @@ def complete_text_claude(prompt, stop_sequences=[anthropic.HUMAN_PROMPT], model=
             model=model,
             temperature=temperature,
             max_tokens_to_sample=max_tokens_to_sample,
-            **kwargs
+            **kwargs,
         )
     except anthropic.APIStatusError as e:
         print(e)
@@ -99,36 +114,47 @@ def complete_text_claude(prompt, stop_sequences=[anthropic.HUMAN_PROMPT], model=
 
 
 def get_embedding_crfm(text, model="openai/gpt-4-0314"):
-    request = Request(model="openai/text-similarity-ada-001", prompt=text, embedding=True)
+    request = Request(
+        model="openai/text-similarity-ada-001", prompt=text, embedding=True
+    )
     request_result: RequestResult = service.make_request(auth, request)
-    return request_result.embedding 
+    return request_result.embedding
 
-def complete_text_crfm(prompt=None, stop_sequences = None, model="openai/gpt-4-0314",  max_tokens_to_sample=2000, temperature = 0.5, log_file=None, messages = None, **kwargs):
 
+def complete_text_crfm(
+    prompt=None,
+    stop_sequences=None,
+    model="openai/gpt-4-0314",
+    max_tokens_to_sample=2000,
+    temperature=0.5,
+    log_file=None,
+    messages=None,
+    **kwargs,
+):
     random = log_file
     if messages:
         request = Request(
-                prompt=prompt, 
-                messages=messages,
-                model=model, 
-                stop_sequences=stop_sequences,
-                temperature = temperature,
-                max_tokens = max_tokens_to_sample,
-                random = random
-            )
+            prompt=prompt,
+            messages=messages,
+            model=model,
+            stop_sequences=stop_sequences,
+            temperature=temperature,
+            max_tokens=max_tokens_to_sample,
+            random=random,
+        )
     else:
         print("model", model)
         print("max_tokens", max_tokens_to_sample)
         request = Request(
-                prompt=prompt, 
-                model=model, 
-                stop_sequences=stop_sequences,
-                temperature = temperature,
-                max_tokens = max_tokens_to_sample,
-                random = random
+            prompt=prompt,
+            model=model,
+            stop_sequences=stop_sequences,
+            temperature=temperature,
+            max_tokens=max_tokens_to_sample,
+            random=random,
         )
 
-    try:      
+    try:
         request_result: RequestResult = service.make_request(auth, request)
     except Exception as e:
         # probably too long prompt
@@ -145,43 +171,78 @@ def complete_text_crfm(prompt=None, stop_sequences = None, model="openai/gpt-4-0
     return completion
 
 
-def complete_text_openai(prompt, stop_sequences=[], model="gpt-3.5-turbo", max_tokens_to_sample=2000, temperature=0.5, log_file=None, **kwargs):
-
-    """ Call the OpenAI API to complete a prompt."""
+def complete_text_openai(
+    prompt,
+    stop_sequences=[],
+    model="gpt-3.5-turbo",
+    max_tokens_to_sample=2000,
+    temperature=0.5,
+    log_file=None,
+    **kwargs,
+):
+    """Call the OpenAI API to complete a prompt."""
     raw_request = {
-          "model": model,
+        "model": model,
         #   "temperature": temperature,
         #   "max_completion_tokens": max_tokens_to_sample,
         #   "stop": stop_sequences or None,  # API doesn't like empty list
-          **kwargs
+        **kwargs,
     }
-    if model.startswith("gpt-3.5") or model.startswith("gpt-4") or model.startswith("o1"):
+    if (
+        model.startswith("gpt-3.5")
+        or model.startswith("gpt-4")
+        or model.startswith("o1")
+    ):
         # Requires openai==1.42.0
         messages = [{"role": "user", "content": prompt}]
-        response = client.chat.completions.create(**{"messages": messages,**raw_request})
+        response = client.chat.completions.create(
+            **{"messages": messages, **raw_request}
+        )
         completion = response.choices[0].message.content
     else:
-        response = client.completions.create(**{"prompt": prompt,**raw_request})
+        response = client.completions.create(**{"prompt": prompt, **raw_request})
         completion = response.choices[0].text
     if log_file is not None:
         log_to_file(log_file, prompt, completion, model, max_tokens_to_sample)
     return completion
 
+
 def complete_text(prompt, log_file, model, **kwargs):
-    """ Complete text using the specified model with appropriate API. """
+    """Complete text using the specified model with appropriate API."""
 
     if model.startswith("claude"):
         # use anthropic API
-        completion = complete_text_claude(prompt, stop_sequences=[anthropic.HUMAN_PROMPT, "Observation:"], log_file=log_file, model=model, **kwargs)
+        completion = complete_text_claude(
+            prompt,
+            stop_sequences=[anthropic.HUMAN_PROMPT, "Observation:"],
+            log_file=log_file,
+            model=model,
+            **kwargs,
+        )
     elif "/" in model:
         # use CRFM API since this specifies organization like "openai/..."
-        completion = complete_text_crfm(prompt, stop_sequences=["Observation:"], log_file=log_file, model=model, **kwargs)
+        completion = complete_text_crfm(
+            prompt,
+            stop_sequences=["Observation:"],
+            log_file=log_file,
+            model=model,
+            **kwargs,
+        )
     else:
         # use OpenAI API
-        completion = complete_text_openai(prompt, stop_sequences=["Observation:"], log_file=log_file, model=model, **kwargs)
+        completion = complete_text_openai(
+            prompt,
+            stop_sequences=["Observation:"],
+            log_file=log_file,
+            model=model,
+            **kwargs,
+        )
     return completion
+
 
 # specify fast models for summarization etc
 FAST_MODEL = "claude-v1"
+
+
 def complete_text_fast(prompt, **kwargs):
-    return complete_text(prompt = prompt, model = FAST_MODEL, temperature =0.01, **kwargs)
+    return complete_text(prompt=prompt, model=FAST_MODEL, temperature=0.01, **kwargs)
